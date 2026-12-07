@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CardFrame Studio — 이미지·텍스트 합성 도구</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">C</div>
+        <div>
+          <h1>CardFrame Studio</h1>
+          <p>PNG·JPEG 이미지 &amp; 한글 문구 합성 · 비율 맞춤 · 템플릿 관리</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnDownloadPng" class="btn btn-primary" type="button">PNG 다운로드</button>
+        <button id="btnDownloadJpg" class="btn" type="button">JPEG 다운로드</button>
+        <button id="btnResetEditor" class="btn" type="button">편집 초기화</button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="alert-banner hidden" role="status" aria-live="polite"></div>
+
+    <main class="workspace-grid">
+      <!-- 왼쪽: 실시간 미리보기 (다운로드 픽셀 크기와 1:1 동일 캔버스) -->
+      <section class="card" aria-label="미리보기 영역">
+        <div class="card-title">
+          <span>실시간 미리보기 (다운로드 결과와 100% 일치)</span>
+          <span id="resolutionBadge" class="badge">1:1 · 1080×1080px</span>
+        </div>
+
+        <div class="preview-stage">
+          <canvas id="previewCanvas" width="1080" height="1080" aria-label="합성 이미지 미리보기"></canvas>
+        </div>
+
+        <div class="meta-strip">
+          <span id="imageStatusText">이미지: 미선택 (배경색만 사용)</span>
+          <span>·</span>
+          <span>위치(EXIF/GPS) 메타데이터: 저장 시 자동 제거 (0건)</span>
+        </div>
+      </section>
+
+      <!-- 오른쪽: 이미지·문구 편집 + 템플릿 CRUD + JSON 가져오기/내보내기 -->
+      <div class="editor-stack">
+        <!-- 1. 이미지 편집 도구 -->
+        <section class="card" aria-label="이미지 편집 도구">
+          <div class="card-title">
+            <span>1. 이미지 편집 도구</span>
+            <span class="badge">PNG · JPEG 지원</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field full">
+              <label for="imageFileInput">이미지 파일 불러오기 (PNG / JPEG)</label>
+              <input id="imageFileInput" class="input" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" />
+            </div>
+
+            <div class="field full">
+              <label>테스트용 샘플 이미지 즉시 생성 (본인 제작 · 메타데이터 없음)</label>
+              <div class="sample-row">
+                <button id="btnSampleLandscape" class="btn btn-sm" type="button">가로형 샘플</button>
+                <button id="btnSamplePortrait" class="btn btn-sm" type="button">세로형 샘플</button>
+                <button id="btnSampleTransparent" class="btn btn-sm" type="button">투명 PNG 샘플</button>
+                <button id="btnClearImage" class="btn btn-sm" type="button">이미지 비우기</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="aspectRatioSelect">화면비 (미리보기·저장 동일)</label>
+              <select id="aspectRatioSelect" class="select">
+                <option value="1:1">1:1 (1080×1080)</option>
+                <option value="4:5">4:5 (1080×1350)</option>
+                <option value="9:16">9:16 (1080×1920)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="imageFitSelect">이미지 맞춤 방식</label>
+              <select id="imageFitSelect" class="select">
+                <option value="cover">꽉 채우기 (Cover)</option>
+                <option value="contain">전체 보이기 (Contain)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="bgColorInput">캔버스 배경색</label>
+              <div class="color-row">
+                <input id="bgColorInput" type="color" value="#1e293b" />
+                <input id="bgColorHex" class="input" type="text" value="#1e293b" maxlength="7" aria-label="배경색 헥스 코드" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="sourceLicenseInput">이미지 출처 / 사용 허가 근거</label>
+              <input id="sourceLicenseInput" class="input" type="text" value="본인 제작 (Canvas 직접 생성)" />
+            </div>
+
+            <div class="field">
+              <label for="imageMaskSelect">사진 프레임 (프로필·스티커)</label>
+              <select id="imageMaskSelect" class="select">
+                <option value="none">전체 사각형</option>
+                <option value="circle">원형 프로필 (Circle)</option>
+                <option value="rounded">둥근 카드 (Rounded)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="imageScaleRange">사진 크기 (%)</label>
+              <div class="range-row">
+                <input id="imageScaleRange" type="range" min="30" max="100" value="100" />
+                <span id="imageScaleVal" class="range-val">100%</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="imageOffsetYRange">사진 세로 위치 (%)</label>
+              <div class="range-row">
+                <input id="imageOffsetYRange" type="range" min="15" max="85" value="50" />
+                <span id="imageOffsetYVal" class="range-val">50%</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="bgToleranceRange">배경 제거 민감도</label>
+              <div class="range-row">
+                <input id="bgToleranceRange" type="range" min="10" max="110" value="42" />
+                <span id="bgToleranceVal" class="range-val">42</span>
+              </div>
+            </div>
+
+            <div class="field full">
+              <div class="sample-row">
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--text); cursor:pointer;">
+                  <input id="transparentBgCheck" type="checkbox" />
+                  투명 배경 사용 (PNG 전용)
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--text); cursor:pointer; margin-left:10px;">
+                  <input id="removeBgCheck" type="checkbox" />
+                  사진 배경 자동 제거 (모서리 기준)
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 문구 편집 도구 -->
+        <section class="card" aria-label="문구 편집 도구">
+          <div class="card-title">
+            <span>2. 문구 편집 도구</span>
+            <span class="badge">자동 줄바꿈 · 이모지 지원</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field full">
+              <label for="textInput">합성할 문구 (한글·영문·줄바꿈·이모지 지원)</label>
+              <textarea id="textInput" class="textarea" placeholder="여기에 문구를 입력하세요">오늘의 핵심 포인트를
+한 장의 카드로 정리하세요 ✨</textarea>
+            </div>
+
+            <div class="field">
+              <label for="posXRange">가로 위치 X (%)</label>
+              <div class="range-row">
+                <input id="posXRange" type="range" min="10" max="90" value="50" />
+                <span id="posXVal" class="range-val">50%</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="posYRange">세로 위치 Y (%)</label>
+              <div class="range-row">
+                <input id="posYRange" type="range" min="10" max="90" value="50" />
+                <span id="posYVal" class="range-val">50%</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="fontFamilySelect">글꼴 (무료 웹폰트)</label>
+              <select id="fontFamilySelect" class="select">
+                <option value="system">기본 고딕 (시스템 기본)</option>
+                <option value="NexonMaplestory">넥슨 메이플스토리체</option>
+                <option value="ChosunIlboMyungjo">조선일보 명조체</option>
+                <option value="Juache">배민 주아체</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="fontSizeRange">글자 크기 (px)</label>
+              <div class="range-row">
+                <input id="fontSizeRange" type="range" min="20" max="140" value="56" />
+                <span id="fontSizeVal" class="range-val">56px</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="textAlignSelect">가로 정렬</label>
+              <select id="textAlignSelect" class="select">
+                <option value="center">가운데 정렬</option>
+                <option value="left">왼쪽 정렬</option>
+                <option value="right">오른쪽 정렬</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="textVAlignSelect">세로 정렬</label>
+              <select id="textVAlignSelect" class="select">
+                <option value="middle">가운데 정렬</option>
+                <option value="top">상단 정렬</option>
+                <option value="bottom">하단 정렬</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="textColorInput">글자 색상</label>
+              <div class="color-row">
+                <input id="textColorInput" type="color" value="#ffffff" />
+                <input id="textColorHex" class="input" type="text" value="#ffffff" maxlength="7" aria-label="글자 색상 헥스 코드" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="textBoxOpacityRange">문구 배경 박스 투명도</label>
+              <div class="range-row">
+                <input id="textBoxOpacityRange" type="range" min="0" max="90" value="45" />
+                <span id="textBoxOpacityVal" class="range-val">45%</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="boxWidthRange">텍스트 박스 최소 너비 (%)</label>
+              <div class="range-row">
+                <input id="boxWidthRange" type="range" min="20" max="95" value="80" />
+                <span id="boxWidthVal" class="range-val">80%</span>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="boxHeightRange">텍스트 박스 최소 높이 (%)</label>
+              <div class="range-row">
+                <input id="boxHeightRange" type="range" min="10" max="60" value="26" />
+                <span id="boxHeightVal" class="range-val">26%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 템플릿 CRUD & JSON 가져오기/내보내기 -->
+        <section class="card" aria-label="템플릿 관리 및 JSON 입출력">
+          <div class="card-title">
+            <span>3. 템플릿 관리 (CRUD) &amp; JSON 입출력</span>
+            <span id="templateCountBadge" class="badge">0개 저장됨</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="templateNameInput">템플릿 이름</label>
+              <input id="templateNameInput" class="input" type="text" placeholder="예: 인스타 4:5 공지 카드" />
+            </div>
+            <div class="field" style="justify-content: flex-end;">
+              <div class="json-actions">
+                <button id="btnSaveNewTemplate" class="btn btn-primary btn-sm" type="button">새 템플릿 저장</button>
+                <button id="btnUpdateTemplate" class="btn btn-sm" type="button" disabled>선택 항목 수정</button>
+              </div>
+            </div>
+          </div>
+
+          <ul id="templateList" class="template-list" aria-label="저장된 템플릿 목록"></ul>
+
+          <div class="field">
+            <label for="jsonImportText">JSON 내보내기 / 가져오기 (구문·필수 항목 검증 후 반영)</label>
+            <textarea id="jsonImportText" class="textarea" placeholder="가져올 템플릿 JSON 배열을 붙여넣거나 아래 파일 선택을 사용하세요"></textarea>
+          </div>
+
+          <div class="json-actions">
+            <button id="btnExportJson" class="btn btn-sm" type="button">JSON 내보내기 (.json)</button>
+            <button id="btnFillJsonBox" class="btn btn-sm" type="button">현재 목록 JSON 보기</button>
+            <button id="btnImportJsonText" class="btn btn-primary btn-sm" type="button">JSON 텍스트 가져오기</button>
+            <label class="btn btn-sm" for="jsonFileInput" style="display:inline-flex; align-items:center;">
+              JSON 파일 가져오기
+              <input id="jsonFileInput" type="file" accept=".json,application/json" style="display:none;" />
+            </label>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
